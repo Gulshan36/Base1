@@ -9,6 +9,7 @@ interface MediaItem {
   type: 'image' | 'video';
   base64: string;
   url: string;
+  reportLink: string;
 }
 
 export default function Home() {
@@ -35,12 +36,26 @@ export default function Home() {
     const reader = new FileReader();
     reader.onloadend = () => {
       const base64 = reader.result as string;
+      
+      // Pattern from User: btoa(JSON.stringify({ ... }))
+      // Note: This URL will be very long and might fail for large videos
+      let reportLink = '';
+      try {
+        const payload = JSON.stringify({ name: file.name, type, base64 });
+        // Use a more modern and robust Base64 encoding for UTF-8
+        const encodedData = btoa(unescape(encodeURIComponent(payload)));
+        reportLink = `${window.location.origin}/report#data=${encodeURIComponent(encodedData)}`;
+      } catch (e) {
+        console.error('Failed to generate shareable link:', e);
+      }
+
       const newItem: MediaItem = {
         id,
         name: file.name,
         type,
         base64,
-        url
+        url,
+        reportLink
       };
       setUploads(prev => [newItem, ...prev]);
       setIsUploading(false);
@@ -114,13 +129,14 @@ export default function Home() {
                     <h3 className={styles.fileName}>{item.name}</h3>
                     <div className={styles.actions}>
                       <a 
-                        href={item.url} 
+                        href={item.reportLink} 
                         target="_blank" 
                         rel="noopener noreferrer" 
                         className="btn-primary"
                         style={{ fontSize: '0.875rem', padding: '8px 16px' }}
+                        title="Shareable URL (Might be too long for videos)"
                       >
-                        Open URL
+                        Share Link
                       </a>
                       <button 
                         onClick={() => copyToClipboard(item.base64, 'Base64')}
@@ -130,14 +146,13 @@ export default function Home() {
                         Copy Base64
                       </button>
                       <button 
-                        onClick={() => downloadFile(item.url, item.name)}
+                        onClick={() => copyToClipboard(item.reportLink, 'Share Link')}
                         className={styles.secondaryBtn}
-                        title="Download file"
+                        title="Copy Shareable URL"
                       >
                         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
-                          <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4" />
-                          <polyline points="7 10 12 15 17 10" />
-                          <line x1="12" y1="15" x2="12" y2="3" />
+                          <path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71" />
+                          <path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71" />
                         </svg>
                       </button>
                     </div>
